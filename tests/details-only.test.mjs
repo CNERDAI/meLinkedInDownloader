@@ -35,3 +35,58 @@ test('forced audio ignores available captions and cleans temporary audio/WAV on 
     if(savedModel===undefined)delete process.env.WHISPER_MODEL;else process.env.WHISPER_MODEL=savedModel;
   }
 });
+
+test('Auto-detect uses agreement across audio samples and falls back when they disagree', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'melidl-language-'));
+  t.after(async () => {
+    const { rm } = await import('node:fs/promises');
+    await rm(dir, { recursive: true, force: true });
+  });
+  const model = join(dir, 'model');
+  await writeFile(model, 'fixture');
+  const whisper = await executable(dir, 'whisper', `
+    import { writeFileSync } from 'node:fs';
+    import assert from 'node:assert/strict';
+    const args = process.argv;
+    if (args.includes('--detect-language')) {
+      assert.equal(args.filter(a => a === '-f').length, 3);
+      for (const language of process.env.TEST_AUDIO_VOTES.split(',')) {
+        console.error('auto-detected language: ' + language + ' (p = 0.700000)');
+      }
+    } else {
+      const language = args[args.indexOf('-l') + 1];
+      writeFileSync(args[args.indexOf('-of') + 1] + '.json', JSON.stringify({
+        result: { language }, transcription: [{ offsets: { from: 0, to: 1000 }, text: 'Speech sample.' }],
+      }));
+    }`);
+  const ffprobe = await executable(dir, 'probe', `
+    console.log(process.argv.includes('-show_entries') ? '93.5' : JSON.stringify({ streams: [{ codec_type: 'audio' }] }));
+  `);
+  const ffmpeg = await executable(dir, 'ffmpeg', `
+    import { writeFileSync } from 'node:fs';
+    if (process.argv.includes('volumedetect')) console.error('max_volume: -3 dB');
+    else writeFileSync(process.argv.at(-1), 'wav');
+  `);
+  const env = { WHISPER_BINARY: whisper, WHISPER_MODEL: model, WHISPER_LANGUAGE_MODEL: model, TEST_AUDIO_VOTES: '' };
+  const saved = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  try {
+    for (const [votes, expected] of [['en,en,cy', 'en'], ['fr,cy,fr', 'fr'], ['en,cy,fr', 'auto']]) {
+      process.env.TEST_AUDIO_VOTES = votes;
+      const base = join(dir, expected);
+      const job = { audioLanguage: 'auto', format: 'details', detailsRevision: 0, details: { metadata: {} } };
+      await enrich(job, {}, { base, dir, ffprobe, ffmpeg, prepareAudio: async () => {
+        const audio = base + '.m4a';
+        await writeFile(audio, 'audio');
+        return audio;
+      }});
+      assert.equal(job.details.transcript.language, expected);
+      for (const index of [0, 1, 2]) await missing(`${base}-language-${index}.wav`);
+    }
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});

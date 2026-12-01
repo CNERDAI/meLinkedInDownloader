@@ -24,7 +24,7 @@ npm ci
 npm run dev:full
 ```
 
-Open <http://127.0.0.1:3020>. The development API uses port 3021. For local audio transcription, install whisper.cpp and configure `WHISPER_BINARY` and `WHISPER_MODEL`. Use `YTDLP_BINARY` to select a particular executable. See [.env.example](.env.example) for supported settings.
+Open <http://127.0.0.1:3020>. The development API uses port 3021. For local audio transcription, install whisper.cpp and configure `WHISPER_BINARY` and `WHISPER_MODEL`. Set `WHISPER_LANGUAGE_MODEL` to a multilingual `ggml-tiny.bin` file to enable language detection across multiple parts of longer clips. Use `YTDLP_BINARY` to select a particular executable. See [.env.example](.env.example) for supported settings.
 
 ## Self-host with Docker
 
@@ -35,7 +35,7 @@ npm run build
 docker compose up -d --build
 ```
 
-The Docker service binds to loopback on port 3020. It includes FFmpeg, a checksum-verified yt-dlp, and whisper.cpp with the multilingual small model. Set the `YTDLP_REFRESH_DATE` build argument to refresh yt-dlp. To publish your deployment, put it behind an HTTPS reverse proxy or tunnel and apply access controls or rate limits appropriate to your server's capacity. Optional outbound proxy credentials go in the server's environment.
+The Docker service binds to loopback on port 3020. It includes FFmpeg, a checksum-verified yt-dlp, and whisper.cpp with the multilingual small transcription model and the Tiny model for language detection. Set the `YTDLP_REFRESH_DATE` build argument to refresh yt-dlp. To publish your deployment, put it behind an HTTPS reverse proxy or tunnel and apply access controls or rate limits appropriate to your server's capacity. Optional outbound proxy credentials go in the server's environment.
 
 ## Checks
 

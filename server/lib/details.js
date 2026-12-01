@@ -107,6 +107,45 @@ async function drain() {
   try { item.resolve(await item.action()); } catch (e) { item.reject(e); }
   finally { active = false; drain(); }
 }
+async function detectAudioLanguage(wav, context, whisper, threads) {
+  const model = process.env.WHISPER_LANGUAGE_MODEL || '/opt/whisper/ggml-tiny.bin';
+  if (!existsSync(model)) return 'auto';
+
+  const samples = [];
+  try {
+    const duration = Number(await run(context.ffprobe, [
+      '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', wav,
+    ], 15000));
+    if (!Number.isFinite(duration) || duration < 60) return 'auto';
+
+    // Whisper's language detection starts at the beginning of each input file.
+    const lastStart = duration - 30;
+    for (const [index, start] of [0, lastStart / 2, lastStart].entries()) {
+      const sample = `${context.base}-language-${index}.wav`;
+      samples.push(sample);
+      await run(context.ffmpeg, [
+        '-nostdin', '-v', 'error', '-y', '-ss', start.toFixed(2), '-i', wav,
+        '-t', '30', '-c:a', 'copy', sample,
+      ], 15000);
+    }
+
+    const output = await run(whisper, [
+      '-m', model, '-t', threads, '--detect-language', ...samples.flatMap(sample => ['-f', sample]),
+    ], 45000, process.env, true);
+    const votes = new Map();
+    for (const [, language, probability] of output.matchAll(/auto-detected language: ([a-z]{2,3}) \(p = ([\d.]+)\)/gu)) {
+      const confidence = Number(probability);
+      if (confidence >= 0.55 && confidence <= 1) votes.set(language, (votes.get(language) || 0) + 1);
+    }
+    return [...votes].find(([, count]) => count >= 2)?.[0] || 'auto';
+  } catch {
+    // Auto-detection with the primary model is still available when sampling fails.
+    return 'auto';
+  } finally {
+    await Promise.allSettled(samples.map(sample => unlink(sample)));
+  }
+}
+
 export async function enrich(job, info, context) {
   const update = (stage, extra = {}) => { job.details = { ...job.details, stage, ...extra }; job.detailsRevision++; };
   const forceAudio = job.transcriptMode === 'audio';
@@ -151,7 +190,16 @@ export async function enrich(job, info, context) {
       const volume = await run(context.ffmpeg, ['-nostdin','-i',wav,'-af','volumedetect','-f','null','-'], deadline, process.env, true);
       const peak = volume.match(/max_volume:\s*(-?[\d.]+|\-inf) dB/);
       if (peak && (peak[1] === '-inf' || Number(peak[1]) <= -90)) throw new Error('No speech was detected in the downloaded audio (silent recording).');
-      await run(process.env.WHISPER_BINARY || '/usr/local/bin/whisper-cli', ['-m',process.env.WHISPER_MODEL || '/opt/whisper/ggml-small.bin','-f',wav,'-l',job.audioLanguage || 'auto','-t',String(Math.min(4,availableParallelism())),'-oj','-of',`${context.base}-transcript`], deadline);
+      const whisper = process.env.WHISPER_BINARY || '/usr/local/bin/whisper-cli';
+      const threads = String(Math.min(4, availableParallelism()));
+      const requestedLanguage = job.audioLanguage || 'auto';
+      const language = requestedLanguage === 'auto'
+        ? await detectAudioLanguage(wav, context, whisper, threads)
+        : requestedLanguage;
+      await run(whisper, [
+        '-m', process.env.WHISPER_MODEL || '/opt/whisper/ggml-small.bin',
+        '-f', wav, '-l', language, '-t', threads, '-oj', '-of', `${context.base}-transcript`,
+      ], deadline);
       const result = JSON.parse(await readFile(`${context.base}-transcript.json`, 'utf8'));
       const segments = normalizeSegments((result.transcription || []).map(s => ({ start: s.offsets.from / 1000, end: s.offsets.to / 1000, text: s.text })));
       if (!segments.length || !segments.some(s => /[\p{L}\p{N}]/u.test(s.text.replace(/\[[^\]]*\]/g, '')))) throw new Error('No speech was detected in the downloaded audio.');

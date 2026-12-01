@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Improved Auto-detect on longer clips by checking the spoken language across multiple parts of the audio.
+
 ## 1.0.1
 
 - Added an audio language choice when automatic language detection gets the spoken language wrong.
