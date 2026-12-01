@@ -8,7 +8,8 @@ import { tmpdir, homedir } from 'os';
 import { join, dirname, delimiter } from 'path';
 import { readFile, unlink, readdir, stat } from 'fs/promises';
 import { existsSync, readFileSync, statSync } from 'fs';
-import { spawn, spawnSync } from 'child_process';
+import { execFile, spawn, spawnSync } from 'child_process';
+import { promisify } from 'node:util';
 import { randomUUID } from 'crypto';
 import { fileURLToPath } from 'url';
 
@@ -45,6 +46,7 @@ function applyOutboundProxy() {
 }
 const PROXY_CONFIGURED = applyOutboundProxy();
 const DIST_DIR = join(__dirname, '..', 'dist');
+const runFile = promisify(execFile);
 
 /**
  * Always read from disk (not module-load cache) so /api/health matches the
@@ -612,10 +614,6 @@ function buildDownloadOpts(format, audioQuality, mergeQuality, outBase) {
     extraCli.push('--recode-video', 'webm', '--postprocessor-args',
       'VideoConvertor+ffmpeg_o:-c:v libvpx-vp9 -deadline realtime -cpu-used 6 -threads 2 -c:a libopus');
   }
-  if (format === 'm4a' && audioQuality !== 'best') {
-    const bitrate = { high: '192k', medium: '128k', low: '64k' }[audioQuality];
-    extraCli.push('--postprocessor-args', `ExtractAudio+ffmpeg_o:-b:a ${bitrate}`);
-  }
   if (format === 'mp4') extraCli.push('--format-sort', 'res,vcodec:h264', '--remux-video', 'mp4');
   if (extraCli.length > 0) {
     downloadOpts.additionalOptions = extraCli;
@@ -789,12 +787,27 @@ async function runDownloadJob(jobId) {
       throw new Error('Download produced no output file');
     }
 
-    const finalPath = picked.path;
-    const match = picked.name;
+    const ext = (picked.name.split('.').pop() || format).toLowerCase();
+    let finalPath = picked.path;
+    if ((format === 'mp4' || format === 'm4a') && ext === format) {
+      // LinkedIn can include timed data that extends the container past the playable media.
+      const playablePath = join(tmpdir(), `${jobPrefix}-playable.${ext}`);
+      const ffmpeg = verifiedFfmpegDir ? join(verifiedFfmpegDir, FFMPEG_BIN) : FFMPEG_BIN;
+      const map = format === 'mp4' ? ['-map', '0:v:0', '-map', '0:a:0?'] : ['-map', '0:a:0'];
+      const bitrate = { high: '192k', medium: '128k', low: '64k' }[audioQuality];
+      const codecs = format === 'm4a' && bitrate ? ['-c:a', 'aac', '-b:a', bitrate] : ['-c', 'copy'];
+      try {
+        await runFile(ffmpeg, [
+          '-nostdin', '-v', 'error', '-i', finalPath, ...map, ...codecs, '-movflags', '+faststart', playablePath,
+        ], { timeout: 120_000 });
+      } catch {
+        throw new Error(`Could not prepare a playable ${ext.toUpperCase()} file. Please retry or choose another format.`);
+      }
+      await unlink(finalPath).catch(() => {});
+      finalPath = playablePath;
+    }
     const fileStat = await stat(finalPath);
     if (fileStat.size < 1000) throw new Error('Downloaded file is too small');
-
-    const ext = (match.split('.').pop() || format).toLowerCase();
 
     if (format === 'mp4' && ext !== 'mp4') {
       await unlink(finalPath).catch(() => {});
@@ -826,7 +839,7 @@ async function runDownloadJob(jobId) {
     job.pct = 0;
     job.progressIndeterminate = false;
 
-    if (job.includeDetails) { job.details.stage = 'error'; job.details.error = format === 'details' ? 'Could not retrieve video information; collected metadata is retained.' : 'Media download failed; collected metadata is retained.'; job.detailsRevision++; }
+    if (job.includeDetails) { job.details.stage = 'error'; job.details.error = format === 'details' ? job.error : 'Media download failed; collected metadata is retained.'; job.detailsRevision++; }
     scheduleReadyJobCleanup(jobId);
     const dir = tmpdir();
     const files = await readdir(dir).catch(() => []);
