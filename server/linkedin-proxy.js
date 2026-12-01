@@ -798,7 +798,8 @@ async function runDownloadJob(jobId) {
       const codecs = format === 'm4a' && bitrate ? ['-c:a', 'aac', '-b:a', bitrate] : ['-c', 'copy'];
       try {
         await runFile(ffmpeg, [
-          '-nostdin', '-v', 'error', '-i', finalPath, ...map, ...codecs, '-movflags', '+faststart', playablePath,
+          '-nostdin', '-v', 'error', '-i', finalPath, ...map, ...codecs,
+          '-map_metadata', '-1', '-map_chapters', '-1', '-write_tmcd', '0', '-movflags', '+faststart', playablePath,
         ], { timeout: 120_000 });
       } catch {
         throw new Error(`Could not prepare a playable ${ext.toUpperCase()} file. Please retry or choose another format.`);
