@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- Added one-click toolbar shortcuts for YouTube, Facebook, LinkedIn, and X. The downloader menu includes all four apps.
+
 ## 1.0.2
 
 - Improved Auto-detect on longer clips by checking the spoken language across multiple parts of the audio.
