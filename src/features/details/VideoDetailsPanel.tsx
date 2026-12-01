@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { LibraryEntry } from '../../types';
 import type { TranscriptMode } from '../../types/details';
 import { useLibraryStore, retryDetails } from '../../state/library-store';
+import { AudioLanguageSelect } from '../../components/ui/AudioLanguageSelect';
 import { Button } from '../../components/ui/Button';
 import { enqueueDownload } from '../../services/download-manager';
 import { triggerBrowserDownload } from '../../services/linkedin-service';
@@ -11,6 +12,7 @@ import type { DetailSection, ExportFormat } from './copy-payload';
 export function VideoDetailsPanel({ entry }: { entry: LibraryEntry }) {
   const [message,setMessage] = useState(''), [fallback,setFallback] = useState('');
   const [startingCollection, setStartingCollection] = useState(false);
+  const [audioLanguage, setAudioLanguage] = useState(entry.audioLanguage ?? 'auto');
   const [format, setFormat] = useState<ExportFormat>('txt');
   const details = entry.details;
   const collecting = !details || !['complete','error','interrupted','not-requested'].includes(details.stage);
@@ -25,7 +27,7 @@ export function VideoDetailsPanel({ entry }: { entry: LibraryEntry }) {
       await enqueueDownload(entry.sourceUrl, 'details', 'best', null, null, true, {
         videoId: entry.videoId, sourceUrl: entry.sourceUrl, title: entry.title, channelName: entry.channelName, thumbnailUrl: entry.thumbnailUrl,
         duration: entry.duration, availableVideoQualities: [],
-      }, mode);
+      }, mode, audioLanguage);
       setMessage('Collection started. Open the newest Library result to follow its progress.');
     } catch { setMessage('Could not start collection. Try again shortly.'); }
     finally { setStartingCollection(false); }
@@ -61,7 +63,8 @@ export function VideoDetailsPanel({ entry }: { entry: LibraryEntry }) {
       </label>
       {detailSections.map(section => <Button key={section} variant="secondary" size="sm" disabled={section === 'all' && collecting} onClick={() => save(section)}>Save {sectionNames[section]}</Button>)}
     </div>
-    {details?.transcript?.source !== 'audio-transcription' && <div className="flex flex-wrap items-center gap-2">
+    {!collecting && <div className="flex flex-wrap items-end gap-2">
+      <AudioLanguageSelect value={audioLanguage} onChange={setAudioLanguage} />
       <Button size="sm" variant="secondary" disabled={collecting || startingCollection} onClick={() => void collectDetails('audio')}>{startingCollection ? 'Queuing audio…' : 'Transcribe from audio'}</Button>
       <span className="text-xs text-slate-400">Create a new transcript from full audio, keeping this result.</span>
     </div>}

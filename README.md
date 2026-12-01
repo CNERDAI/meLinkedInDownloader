@@ -9,7 +9,7 @@ Download and transcribe public LinkedIn videos you own or have permission to use
 ## Use the app
 
 - Download MP4, WebM, MP3, or M4A. Use **Details only** to collect the post text, metadata, and transcript without downloading a media file.
-- **Captions first** uses available source captions and falls back to whisper.cpp. **Always transcribe audio** generates a fresh transcript from the audio.
+- **Captions first** uses available source captions and falls back to whisper.cpp. **Always transcribe audio** generates a fresh transcript from the audio. Choose the spoken language if auto-detection misidentifies it.
 - The **Library** keeps post links, details, and transcripts in the current browser. Copy the content or save it in TXT, Markdown, or JSON. The browser manages downloaded audio and video files.
 - **Settings** controls default format, quality, and transcript collection. The upper-left menu links to the YouTube, Facebook, and LinkedIn downloaders. Each app has its own Library and Settings.
 

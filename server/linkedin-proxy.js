@@ -906,6 +906,10 @@ app.post('/api/linkedin/jobs', (req, res) => {
   const { url, format = 'mp3', quality: audioQuality = 'best', mergeQuality: rawMerge } = req.body || {};
   if (req.body?.includeDetails !== undefined && typeof req.body.includeDetails !== 'boolean') return res.status(400).json({ error: 'includeDetails must be a boolean' });
   const transcriptMode = req.body?.transcriptMode ?? 'captions-first';
+  const audioLanguage = req.body?.audioLanguage ?? 'auto';
+  if (typeof audioLanguage !== 'string' || !/^(?:auto|[a-z]{2,3})$/u.test(audioLanguage)) {
+    return res.status(400).json({ error: 'Unsupported audio language' });
+  }
   if (!['captions-first','audio'].includes(transcriptMode)) return res.status(400).json({ error: 'Unsupported transcript source' });
   const sourceUrl = directLinkedInUrl(url);
   if (!sourceUrl) return res.status(400).json({ error: 'Find a public LinkedIn video first.' });
@@ -926,6 +930,7 @@ app.post('/api/linkedin/jobs', (req, res) => {
     status: 'queued',
     includeDetails,
     transcriptMode,
+    audioLanguage,
     details: { stage: includeDetails ? 'queued' : 'not-requested', metadata: null, transcript: null, error: null },
     detailsRevision: 0,
     transfers: 0,

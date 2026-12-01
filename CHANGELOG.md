@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Added an audio language choice when automatic language detection gets the spoken language wrong.
+
 ## 1.0.0
 
 - Added public LinkedIn post and share-link lookup, audio and video downloads, and Details only.

@@ -22,6 +22,7 @@ export async function enqueueDownload(
   includeDetails = true,
   preview?: VideoInfo,
   transcriptMode: TranscriptMode = 'captions-first',
+  audioLanguage = 'auto',
 ) {
   includeDetails = includeDetails || format === 'details' || transcriptMode === 'audio';
   const healthy = await checkProxyHealth();
@@ -40,6 +41,7 @@ export async function enqueueDownload(
     videoId: info.videoId,
     includeDetails,
     transcriptMode,
+    audioLanguage,
     url: info.sourceUrl,
     title: info.title,
     channelName: info.channelName,
@@ -103,7 +105,7 @@ async function processItem(id: string) {
       return Math.round(15 + (bounded * 80) / 100);
     };
 
-    const libraryEntry: LibraryEntry = { id, videoId: item.videoId, sourceUrl: item.url, title: item.title, channelName: item.channelName, thumbnailUrl: item.thumbnailUrl, duration: item.duration, format: item.format, quality: item.quality, mergeQuality: item.mergeQuality, mergeQualityLabel: item.mergeQualityLabel, fileSize: 0, downloadedAt: Date.now(), includeDetails: item.includeDetails, transcriptMode: item.transcriptMode, saved: false };
+    const libraryEntry: LibraryEntry = { id, videoId: item.videoId, sourceUrl: item.url, title: item.title, channelName: item.channelName, thumbnailUrl: item.thumbnailUrl, duration: item.duration, format: item.format, quality: item.quality, mergeQuality: item.mergeQuality, mergeQualityLabel: item.mergeQualityLabel, fileSize: 0, downloadedAt: Date.now(), includeDetails: item.includeDetails, transcriptMode: item.transcriptMode, audioLanguage: item.audioLanguage, saved: false };
     useLibraryStore.getState().addEntry(libraryEntry);
     const { downloadUrl, filename, fileSize } = await downloadMedia(
       item.url,
@@ -135,6 +137,7 @@ async function processItem(id: string) {
         if (item.includeDetails) void monitorDetails(id, jobId);
       },
       item.transcriptMode,
+      item.audioLanguage,
     );
 
     if (item.format !== 'details') triggerBrowserDownload(downloadUrl, filename);

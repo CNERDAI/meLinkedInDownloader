@@ -151,7 +151,7 @@ export async function enrich(job, info, context) {
       const volume = await run(context.ffmpeg, ['-nostdin','-i',wav,'-af','volumedetect','-f','null','-'], deadline, process.env, true);
       const peak = volume.match(/max_volume:\s*(-?[\d.]+|\-inf) dB/);
       if (peak && (peak[1] === '-inf' || Number(peak[1]) <= -90)) throw new Error('No speech was detected in the downloaded audio (silent recording).');
-      await run(process.env.WHISPER_BINARY || '/usr/local/bin/whisper-cli', ['-m',process.env.WHISPER_MODEL || '/opt/whisper/ggml-small.bin','-f',wav,'-l','auto','-t',String(Math.min(4,availableParallelism())),'-oj','-of',`${context.base}-transcript`], deadline);
+      await run(process.env.WHISPER_BINARY || '/usr/local/bin/whisper-cli', ['-m',process.env.WHISPER_MODEL || '/opt/whisper/ggml-small.bin','-f',wav,'-l',job.audioLanguage || 'auto','-t',String(Math.min(4,availableParallelism())),'-oj','-of',`${context.base}-transcript`], deadline);
       const result = JSON.parse(await readFile(`${context.base}-transcript.json`, 'utf8'));
       const segments = normalizeSegments((result.transcription || []).map(s => ({ start: s.offsets.from / 1000, end: s.offsets.to / 1000, text: s.text })));
       if (!segments.length || !segments.some(s => /[\p{L}\p{N}]/u.test(s.text.replace(/\[[^\]]*\]/g, '')))) throw new Error('No speech was detected in the downloaded audio.');

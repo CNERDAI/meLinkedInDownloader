@@ -1,6 +1,7 @@
 import type { TranscriptMode } from '../../types/details';
 import { useMemo, useState } from 'react';
 import { Download, FileText, X, Clock, User } from 'lucide-react';
+import { AudioLanguageSelect } from '../../components/ui/AudioLanguageSelect';
 import { Button } from '../../components/ui/Button';
 import { useSettingsStore } from '../../state/settings-store';
 import { FORMAT_LABELS, QUALITY_LABELS } from '../../constants';
@@ -15,6 +16,7 @@ interface VideoPreviewProps {
     mergeQuality?: string | null,
     mergeQualityLabel?: string | null,
     transcriptMode?: TranscriptMode,
+    audioLanguage?: string,
   ) => void;
   onDismiss: () => void;
 }
@@ -39,6 +41,7 @@ export function VideoPreview({ video, onDownload, onDismiss }: VideoPreviewProps
   const defaultQuality = useSettingsStore((s) => s.defaultQuality);
 
   const [format, setFormat] = useState<DownloadFormat>(defaultFormat);
+  const [audioLanguage, setAudioLanguage] = useState('auto');
   const [transcriptMode, setTranscriptMode] = useState<TranscriptMode>('captions-first');
   const [quality, setQuality] = useState<DownloadQuality>(defaultQuality);
   /** User-picked merge tier; null = use default for current format/options. */
@@ -159,6 +162,7 @@ export function VideoPreview({ video, onDownload, onDismiss }: VideoPreviewProps
             </select>
             <span className="block mt-1 text-slate-400">{transcriptMode === 'audio' ? 'Uses the full audio even if captions exist. Takes longer; speech recognition may contain errors.' : 'Uses LinkedIn captions, with audio fallback when needed.'}</span>
           </label>}
+          {(format === 'details' || includeDetails) && <AudioLanguageSelect value={audioLanguage} onChange={setAudioLanguage} />}
           <div className="flex flex-wrap items-end justify-between gap-3">
             {format !== 'details' ? <label className="flex-1 min-w-48 text-xs text-slate-300">
               <span className="flex items-center gap-2"><input type="checkbox" checked={includeDetails} onChange={e => setIncludeDetails(e.target.checked)} className="accent-brand-500" />Include post text, video details, and transcript</span>
@@ -170,9 +174,9 @@ export function VideoPreview({ video, onDownload, onDismiss }: VideoPreviewProps
             icon={format === 'details' ? <FileText className="w-4 h-4" /> : <Download className="w-4 h-4" />}
             onClick={() => {
               if (format === 'mp4' || format === 'webm') {
-                onDownload(format, quality, mergeQuality, selectedMergeLabel, includeDetails ? transcriptMode : 'captions-first');
+                onDownload(format, quality, mergeQuality, selectedMergeLabel, includeDetails ? transcriptMode : 'captions-first', audioLanguage);
               } else {
-                onDownload(format, quality, null, null, format === 'details' || includeDetails ? transcriptMode : 'captions-first');
+                onDownload(format, quality, null, null, format === 'details' || includeDetails ? transcriptMode : 'captions-first', audioLanguage);
               }
             }}
             className="self-end"

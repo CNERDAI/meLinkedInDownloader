@@ -24,6 +24,7 @@ export interface VideoInfo {
 export interface DownloadItem {
   includeDetails?: boolean;
   transcriptMode?: TranscriptMode;
+  audioLanguage?: string;
   id: string;
   videoId: string;
   url: string;
@@ -51,6 +52,7 @@ export interface DownloadItem {
 export interface LibraryEntry {
   includeDetails?: boolean;
   transcriptMode?: TranscriptMode;
+  audioLanguage?: string;
   jobId?: string;
   details?: VideoDetails;
   saved?: boolean;

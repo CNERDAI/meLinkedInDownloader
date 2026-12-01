@@ -70,12 +70,13 @@ export default function App() {
       mergeQuality?: string | null,
       mergeQualityLabel?: string | null,
       transcriptMode: TranscriptMode = 'captions-first',
+      audioLanguage = 'auto',
     ) => {
       if (!previewVideo) return;
 
       try {
         const url = previewVideo.sourceUrl;
-        await enqueueDownload(url, format, quality, mergeQuality, mergeQualityLabel, useSettingsStore.getState().includeDetails, previewVideo, transcriptMode);
+        await enqueueDownload(url, format, quality, mergeQuality, mergeQualityLabel, useSettingsStore.getState().includeDetails, previewVideo, transcriptMode, audioLanguage);
         setPreviewVideo(null);
       } catch (err) {
         console.error('Enqueue failed:', err);

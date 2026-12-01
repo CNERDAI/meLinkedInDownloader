@@ -200,9 +200,10 @@ export async function downloadMedia(
   includeDetails = true,
   onStarted?: (jobId: string) => void,
   transcriptMode: TranscriptMode = 'captions-first',
+  audioLanguage = 'auto',
 ): Promise<{ downloadUrl: string; filename: string; fileSize: number }> {
   const base = PROXY_BASE || '';
-  const body: Record<string, unknown> = { url, format, quality, includeDetails, transcriptMode };
+  const body: Record<string, unknown> = { url, format, quality, includeDetails, transcriptMode, audioLanguage };
   if (mergeQuality && (format === 'mp4' || format === 'webm')) {
     body.mergeQuality = mergeQuality;
   }
